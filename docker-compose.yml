@@ -1,0 +1,65 @@
+services:
+  broker:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - broker-data:/data
+    environment:
+      BROKER_DB_PATH: /data/broker.db
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  publisher:
+    build:
+      context: .
+      dockerfile: Dockerfile.demo
+    depends_on:
+      broker:
+        condition: service_healthy
+    environment:
+      BROKER_URL: http://broker:8080
+      PUBLISH_INTERVAL: "3"
+    command: ["python", "/app/examples/publisher/main.py"]
+
+  subscriber-topic:
+    build:
+      context: .
+      dockerfile: Dockerfile.demo
+    depends_on:
+      broker:
+        condition: service_healthy
+    environment:
+      BROKER_URL: http://broker:8080
+      SUBSCRIBER_ID: topic-subscriber-1
+    command: ["python", "/app/examples/subscriber_topic/main.py"]
+
+  subscriber-topic-2:
+    build:
+      context: .
+      dockerfile: Dockerfile.demo
+    depends_on:
+      broker:
+        condition: service_healthy
+    environment:
+      BROKER_URL: http://broker:8080
+      SUBSCRIBER_ID: topic-subscriber-2
+    command: ["python", "/app/examples/subscriber_topic/main.py"]
+
+  subscriber-queue:
+    build:
+      context: .
+      dockerfile: Dockerfile.demo
+    depends_on:
+      broker:
+        condition: service_healthy
+    environment:
+      BROKER_URL: http://broker:8080
+      SUBSCRIBER_ID: queue-worker-1
+    command: ["python", "/app/examples/subscriber_queue/main.py"]
+
+volumes:
+  broker-data:
